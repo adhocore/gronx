@@ -194,6 +194,16 @@ func TestIsUnreachableYearNextTickAfter(t *testing.T) {
 			expectedTime: time.Time{}, // Error expected
 			expectError:  true,
 		},
+		{
+			name:         "Open-ended year step starting before the reference year",
+			cronExpr:     "0 0 0 1 1 * 2022/2",
+			expectedTime: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name:        "Bounded year step ending before the reference year",
+			cronExpr:    "0 0 0 1 1 * 2020-2022/2",
+			expectError: true,
+		},
 	}
 
 	for _, tc := range tests {
