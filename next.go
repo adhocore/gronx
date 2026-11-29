@@ -3,7 +3,6 @@ package gronx
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -121,8 +120,6 @@ over:
 	return start, errors.New("tried so hard")
 }
 
-var dashRe = regexp.MustCompile(`/.*$`)
-
 func isUnreachableYear(year string, ref time.Time, reverse bool) bool {
 	if year == "*" || year == "?" {
 		return false
@@ -133,7 +130,13 @@ func isUnreachableYear(year string, ref time.Time, reverse bool) bool {
 		if strings.Index(offset, "*/") == 0 || strings.Index(offset, "0/") == 0 {
 			return false
 		}
-		for _, part := range strings.Split(dashRe.ReplaceAllString(offset, ""), "-") {
+		stepParts := strings.SplitN(offset, "/", 2)
+		years := strings.Split(stepParts[0], "-")
+		if !reverse && len(stepParts) == 2 && len(years) == 1 && edge <= boundsByPos(6)[1] {
+			// A step with no explicit end can match through the end of the year field.
+			return false
+		}
+		for _, part := range years {
 			val, err := strconv.Atoi(part)
 			if err != nil || (!reverse && val >= edge) || (reverse && val <= edge) {
 				return false
