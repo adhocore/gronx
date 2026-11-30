@@ -117,6 +117,44 @@ func TestIsValid(t *testing.T) {
 		}
 	})
 
+	t.Run("step and range bounds", func(t *testing.T) {
+		valid := []string{
+			"0/5 * * * *",
+			"5/20 * * * *",
+			"* 0/2 * * *",
+			"* * 1/5 * *",
+			"* * * 1/3 *",
+			"* * * * 0/2",
+			"* * * * 7/2",
+			"0 0 * * * * 0/5",
+		}
+		for _, expr := range valid {
+			if !gron.IsValid(expr) {
+				t.Errorf("%s: expected true, got false", expr)
+			}
+		}
+
+		invalid := []string{
+			// step start above the field maximum
+			"70/5 * * * *",
+			"* 24/2 * * *",
+			"* * 32/2 * *",
+			"* * * 13/2 *",
+			"* * * * 9/2",
+			// 0/ start below the field minimum, same as a plain 0
+			"0 0 0/5 * *",
+			"* * * 0/2 *",
+			// more than one dash in a range
+			"1-3-5 * * * *",
+			"1-3-5/2 * * * *",
+		}
+		for _, expr := range invalid {
+			if gron.IsValid(expr) {
+				t.Errorf("%s: expected false, got true", expr)
+			}
+		}
+	})
+
 	t.Run("sensitivity to reference time", func(t *testing.T) {
 		originalRef := checker.ref
 		defer func() { checker.ref = originalRef }()
