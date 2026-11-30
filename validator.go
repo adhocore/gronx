@@ -21,11 +21,12 @@ func inStep(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 	if strings.Index(s, "*/") == 0 {
 		return (val-bounds[0])%step == 0, nil
 	}
-	if strings.Index(s, "0/") == 0 {
-		return val%step == 0, nil
-	}
 
 	sub, end := strings.Split(parts[0], "-"), val
+	if len(sub) > 2 {
+		return false, fmt.Errorf("step '%s' is not a valid range", parts[0])
+	}
+
 	start, err := strconv.Atoi(sub[0])
 	if err != nil {
 		return false, err
@@ -38,7 +39,7 @@ func inStep(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 		}
 	}
 
-	if (len(sub) > 1 && end < start) || start < bounds[0] || end > bounds[1] {
+	if (len(sub) > 1 && end < start) || start < bounds[0] || start > bounds[1] || end > bounds[1] {
 		return false, fmt.Errorf("step '%s' out of bounds(%d, %d)", parts[0], bounds[0], bounds[1])
 	}
 
@@ -66,6 +67,10 @@ func inStep(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 
 func inRange(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 	parts := strings.Split(s, "-")
+	if len(parts) > 2 {
+		return false, fmt.Errorf("range '%s' is not a valid range", s)
+	}
+
 	start, err := strconv.Atoi(parts[0])
 	if err != nil {
 		return false, err
