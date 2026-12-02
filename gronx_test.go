@@ -176,6 +176,22 @@ func TestIsValid(t *testing.T) {
 			}
 		}
 
+		// A list item that is due at the reference time must not hide a bad item after it.
+		checker.ref = time.Date(2025, 4, 29, 12, 15, 30, 0, time.UTC) // a Tuesday
+		for _, expr := range []string{
+			"30,60 * * * * *",
+			"15,60 * * * *",
+			"* 12,24 * * *",
+			"* * 29,32 * *",
+			"* * 29,32W * *",
+			"* * * 4,13 *",
+			"* * * * 2,8",
+			"* * * * 2,1#6",
+		} {
+			if gron.IsValid(expr) {
+				t.Errorf("%s: expected false, got true at %v", expr, checker.ref)
+			}
+		}
 	})
 }
 
