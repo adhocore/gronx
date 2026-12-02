@@ -196,10 +196,13 @@ func IsValid(expr string) bool {
 		return false
 	}
 
-	// Check each segment against the reference time to validate its values.
+	// Check each list item on its own: CheckDue stops at the first item that is
+	// due, so a bad item after it would only be caught at some reference times.
 	for pos, seg := range segs {
-		if _, err := checker.CheckDue(seg, pos); err != nil {
-			return false
+		for _, item := range strings.Split(seg, ",") {
+			if _, err := checker.CheckDue(item, pos); err != nil {
+				return false
+			}
 		}
 	}
 
