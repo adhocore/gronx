@@ -332,3 +332,41 @@ func TestNextTickAfterSkippedMidnight(t *testing.T) {
 		})
 	}
 }
+
+func TestNextTickAfterNoFutureTickWhenRefIsDue(t *testing.T) {
+	tests := []struct {
+		name string
+		expr string
+		ref  time.Time
+	}{
+		{
+			name: "single year at exact due time",
+			expr: "0 0 1 1 * 2025",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "single year with seconds precision at exact due time",
+			expr: "0 0 0 1 1 * 2025",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "single year within due minute",
+			expr: "0 0 1 1 * 2025",
+			ref:  time.Date(2025, 1, 1, 0, 0, 30, 0, time.UTC),
+		},
+		{
+			name: "last year of range at exact due time",
+			expr: "0 0 1 1 * 2020-2024,2026-2028",
+			ref:  time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := NextTickAfter(tc.expr, tc.ref, false)
+			if err == nil {
+				t.Fatalf("expected error when no future tick exists, got %v (err=nil)", got)
+			}
+		})
+	}
+}

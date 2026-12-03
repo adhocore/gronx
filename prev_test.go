@@ -107,3 +107,41 @@ func TestPrevTickBeforeMidnightDST(t *testing.T) {
 		})
 	}
 }
+
+func TestPrevTickBeforeNoPastTickWhenRefIsDue(t *testing.T) {
+	tests := []struct {
+		name string
+		expr string
+		ref  time.Time
+	}{
+		{
+			name: "single year at exact due time",
+			expr: "0 0 1 1 * 2025",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "first year of range at exact due time",
+			expr: "0 0 1 1 * 2025-2027",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "first year of step at exact due time",
+			expr: "0 0 1 1 * 2025/2",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "seconds precision at exact due time",
+			expr: "0 0 0 1 1 * 2025-2027",
+			ref:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PrevTickBefore(tc.expr, tc.ref, false)
+			if err == nil {
+				t.Fatalf("expected error when no past tick exists, got %v (err=nil)", got)
+			}
+		})
+	}
+}

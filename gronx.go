@@ -107,11 +107,6 @@ func isMinutePrecision(expr string) bool {
 	return slen == 5 || (slen == 6 && yearRe.MatchString(segs[5]))
 }
 
-func (g *Gronx) isDue(expr string, ref time.Time) bool {
-	due, err := g.IsDue(expr, ref)
-	return err == nil && due
-}
-
 // Segments splits expr into an array of cron parts.
 // If expression contains 5 parts or the 6th part is year-like, it prepends a second.
 // It returns an error for an invalid segment count or expression syntax.
