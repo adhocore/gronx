@@ -49,9 +49,11 @@ func AddTag(tag, expr string) error {
 	if err != nil {
 		return err
 	}
-	expr = strings.Join(segs, " ")
+	if isMinutePrecision(expr) {
+		segs = segs[1:]
+	}
 
-	expressions[tag] = expr
+	expressions[tag] = strings.Join(segs, " ")
 	return nil
 }
 
