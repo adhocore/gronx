@@ -260,6 +260,41 @@ func TestAddTagBuiltinCaseConflict(t *testing.T) {
 	}
 }
 
+func TestAddTagPreservesPrecision(t *testing.T) {
+	ref := time.Date(2026, time.January, 1, 0, 0, 15, 0, time.UTC)
+	for _, test := range []struct {
+		name, expr string
+		want       bool
+	}{
+		{"five-fields", "0 0 * * *", true},
+		{"year", "0 0 * * * 2026", true},
+		{"builtin-alias", "@daily", true},
+		{"explicit-second", "0 0 0 * * *", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tag := "@precision-" + test.name
+			defer delete(expressions, tag)
+			if err := AddTag(tag, test.expr); err != nil {
+				t.Fatal(err)
+			}
+
+			g := New()
+			if due, err := g.IsDue(test.expr, ref); err != nil || due != test.want {
+				t.Fatalf("source expression: IsDue = (%v, %v), want (%v, nil)", due, err, test.want)
+			}
+			if due, err := g.IsDue(tag, ref); err != nil || due != test.want {
+				t.Errorf("custom tag: IsDue = (%v, %v), want (%v, nil)", due, err, test.want)
+			}
+			batch := g.BatchDue([]string{test.expr, tag}, ref)
+			for _, result := range batch {
+				if result.Err != nil || result.Due != test.want {
+					t.Errorf("BatchDue(%q) = (%v, %v), want (%v, nil)", result.Expr, result.Due, result.Err, test.want)
+				}
+			}
+		})
+	}
+}
+
 func TestEveryOtherTags(t *testing.T) {
 	tests := []struct {
 		name, tag, expr, previous, ref, next string
