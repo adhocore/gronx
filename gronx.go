@@ -132,6 +132,15 @@ func Segments(expr string) ([]string, error) {
 // SegmentsDue checks if all cron parts are due.
 // It returns bool. You should use IsDue(expr) instead.
 func (g *Gronx) SegmentsDue(segs []string) (bool, error) {
+	// Validate every segment before matching. The loop below returns at the first
+	// segment that is not due, and a day-of-month / day-of-week match short
+	// circuits the other one, so without this an invalid segment would only be
+	// reported at the reference times where the day of week happens to match and
+	// silently ignored at all others.
+	if err := validateSegments(segs); err != nil {
+		return false, err
+	}
+
 	skipMonthDayCheck := false
 	for i := 0; i < len(segs); i++ {
 		pos := len(segs) - 1 - i
@@ -191,17 +200,34 @@ func IsValid(expr string) bool {
 		return false
 	}
 
-	// Check each list item on its own: CheckDue stops at the first item that is
-	// due, so a bad item after it would only be caught at some reference times.
+	return validateSegments(segs) == nil
+}
+
+// validateSegments returns the first error found while checking the segments.
+// Each list item is checked on its own: CheckDue stops at the first item that
+// is due, so a bad item after it would only be caught at some reference times.
+func validateSegments(segs []string) error {
 	for pos, seg := range segs {
+		if seg == "*" || seg == "?" {
+			continue
+		}
+
+		if strings.IndexByte(seg, ',') < 0 {
+			if _, err := checker.CheckDue(seg, pos); err != nil {
+				return err
+			}
+
+			continue
+		}
+
 		for _, item := range strings.Split(seg, ",") {
 			if _, err := checker.CheckDue(item, pos); err != nil {
-				return false
+				return err
 			}
 		}
 	}
 
-	return true
+	return nil
 }
 
 // isSyntaxValid checks if the cron segments are syntactically valid without time dependency.
