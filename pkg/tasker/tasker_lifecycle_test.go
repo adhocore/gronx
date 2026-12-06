@@ -22,7 +22,7 @@ func TestTaskResultHandlerDrainsAfterStopOrCutoff(t *testing.T) {
 		set  func(*Tasker)
 	}{
 		{name: "stop", set: func(taskr *Tasker) { taskr.Stop() }},
-		{name: "cutoff", set: func(taskr *Tasker) { taskr.timeout = true }},
+		{name: "cutoff", set: func(taskr *Tasker) { taskr.timeout.set(true) }},
 	}
 
 	for _, mode := range modes {
