@@ -349,6 +349,10 @@ func TestNextTickAfterClockChange(t *testing.T) {
 		{"Europe/London", "30 1 * * *", "2026-10-24T12:00:00+01:00", "2026-10-25T01:30:00+01:00"},
 		// Lord Howe 2026-10-04: 02:00 +10:30 becomes 02:30 +11:00, so 02:30 still exists
 		{"Australia/Lord_Howe", "30 2 * * *", "2026-10-04T01:45:00+10:30", "2026-10-04T02:30:00+11:00"},
+		// Chatham 2026-09-27: 02:45 +12:45 becomes 03:45 +13:45, in the middle of an hour
+		{"Pacific/Chatham", "50 3 * * *", "2026-09-27T02:10:00+12:45", "2026-09-27T03:50:00+13:45"},
+		// Chatham 2026-04-05: 03:45 +13:45 becomes 02:45 +12:45
+		{"Pacific/Chatham", "* 2 * * *", "2026-04-05T03:01:00+13:45", "2026-04-05T02:45:00+12:45"},
 	} {
 		t.Run(test.zone+" "+test.expr, func(t *testing.T) {
 			location, err := time.LoadLocation(test.zone)

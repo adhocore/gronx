@@ -181,7 +181,16 @@ func bump(ref time.Time, pos int) time.Time {
 	case 1:
 		ref = ref.Add(time.Minute - sec)
 	case 2:
-		ref = ref.Add(time.Hour - time.Duration(ref.Minute())*time.Minute - sec)
+		next := ref.Add(time.Hour - time.Duration(ref.Minute())*time.Minute - sec)
+		_, before := ref.Zone()
+		if _, after := next.Zone(); after != before {
+			// the clocks change inside this hour, so the hour can change before :00
+			next = ref.Add(time.Minute - sec)
+			for next.Hour() == ref.Hour() && next.Day() == ref.Day() {
+				next = next.Add(time.Minute)
+			}
+		}
+		ref = next
 	case 3, 5:
 		ref = startOfDay(ref.Year(), ref.Month(), ref.Day()+1, loc)
 	case 4:
