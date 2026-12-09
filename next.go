@@ -169,23 +169,19 @@ func bumpUntilDue(c Checker, segment string, pos int, ref time.Time, reverse boo
 func bump(ref time.Time, pos int) time.Time {
 	loc := ref.Location()
 
+	// Minute and hour steps add the time left in the current minute or hour.
+	// Adding a whole hour and rebuilding the wall clock time with time.Date
+	// skipped real times: when clocks go back it can give the later of the two
+	// repeated times (it does in Europe), and it jumped over the half hour left
+	// after a 30 minute change (Australia/Lord_Howe).
+	sec := time.Duration(ref.Second())*time.Second + time.Duration(ref.Nanosecond())
 	switch pos {
 	case 0:
 		ref = ref.Add(time.Second)
 	case 1:
-		minTime := ref.Add(time.Minute)
-		next := time.Date(minTime.Year(), minTime.Month(), minTime.Day(), minTime.Hour(), minTime.Minute(), 0, 0, loc)
-		if !next.After(ref) {
-			next = next.Add(time.Hour)
-		}
-		ref = next
+		ref = ref.Add(time.Minute - sec)
 	case 2:
-		hTime := ref.Add(time.Hour)
-		next := time.Date(hTime.Year(), hTime.Month(), hTime.Day(), hTime.Hour(), 0, 0, 0, loc)
-		if !next.After(ref) {
-			next = next.Add(time.Hour)
-		}
-		ref = next
+		ref = ref.Add(time.Hour - time.Duration(ref.Minute())*time.Minute - sec)
 	case 3, 5:
 		ref = startOfDay(ref.Year(), ref.Month(), ref.Day()+1, loc)
 	case 4:

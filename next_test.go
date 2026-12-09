@@ -333,6 +333,41 @@ func TestNextTickAfterSkippedMidnight(t *testing.T) {
 	}
 }
 
+// The minute and hour steps used to rebuild the wall clock time with time.Date.
+// When clocks go back an hour repeats, and in zones like Europe/Berlin
+// time.Date gives the later one, so the next tick came an hour late. A whole
+// hour step also jumped over 02:30-02:59 when Lord Howe moves clocks 30 minutes.
+func TestNextTickAfterClockChange(t *testing.T) {
+	for _, test := range []struct {
+		zone, expr, ref, expected string
+	}{
+		// Berlin 2026-10-25: 03:00 CEST becomes 02:00 CET
+		{"Europe/Berlin", "0 * * * *", "2026-10-25T01:30:00+02:00", "2026-10-25T02:00:00+02:00"},
+		{"Europe/Berlin", "30 2 * * *", "2026-10-24T12:00:00+02:00", "2026-10-25T02:30:00+02:00"},
+		{"Europe/Berlin", "*/15 * * * *", "2026-10-25T02:50:00+02:00", "2026-10-25T02:00:00+01:00"},
+		// London 2026-10-25: 02:00 BST becomes 01:00 GMT
+		{"Europe/London", "30 1 * * *", "2026-10-24T12:00:00+01:00", "2026-10-25T01:30:00+01:00"},
+		// Lord Howe 2026-10-04: 02:00 +10:30 becomes 02:30 +11:00, so 02:30 still exists
+		{"Australia/Lord_Howe", "30 2 * * *", "2026-10-04T01:45:00+10:30", "2026-10-04T02:30:00+11:00"},
+	} {
+		t.Run(test.zone+" "+test.expr, func(t *testing.T) {
+			location, err := time.LoadLocation(test.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ref, _ := time.Parse(time.RFC3339, test.ref)
+			expected, _ := time.Parse(time.RFC3339, test.expected)
+			next, err := NextTickAfter(test.expr, ref.In(location), false)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !next.Equal(expected) {
+				t.Fatalf("expected %s, got %s", expected.In(location), next)
+			}
+		})
+	}
+}
+
 func TestNextTickAfterNoFutureTickWhenRefIsDue(t *testing.T) {
 	tests := []struct {
 		name string
