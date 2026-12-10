@@ -4,6 +4,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -12,6 +13,8 @@ var literals = strings.NewReplacer(
 	"JAN", "1", "FEB", "2", "MAR", "3", "APR", "4", "MAY", "5", "JUN", "6", "JUL", "7",
 	"AUG", "8", "SEP", "9", "OCT", "10", "NOV", "11", "DEC", "12",
 )
+
+var expressionsMu sync.RWMutex
 
 var expressions = map[string]string{
 	"@yearly":    "0 0 1 1 *",
@@ -40,11 +43,13 @@ var expressions = map[string]string{
 // Tag names are case-insensitive.
 func AddTag(tag, expr string) error {
 	tag = strings.ToLower(tag)
-	_, ok := expressions[tag]
-	if ok {
+	if _, ok := lookupTag(tag); ok {
 		return errors.New("conflict tag")
 	}
 
+	// Segments reads the tag map too, so it runs before the write lock is
+	// taken. The tag is checked again under the lock because another caller
+	// may have added it in the meantime.
 	segs, err := Segments(expr)
 	if err != nil {
 		return err
@@ -53,8 +58,23 @@ func AddTag(tag, expr string) error {
 		segs = segs[1:]
 	}
 
+	expressionsMu.Lock()
+	defer expressionsMu.Unlock()
+	if _, ok := expressions[tag]; ok {
+		return errors.New("conflict tag")
+	}
 	expressions[tag] = strings.Join(segs, " ")
 	return nil
+}
+
+// lookupTag returns the expression a tag stands for. AddTag writes the same
+// map, and a program may add tags while other goroutines evaluate expressions,
+// so every access goes through this lock.
+func lookupTag(tag string) (string, bool) {
+	expressionsMu.RLock()
+	defer expressionsMu.RUnlock()
+	expr, ok := expressions[tag]
+	return expr, ok
 }
 
 // SpaceRe is regex for whitespace.
@@ -63,7 +83,7 @@ var yearRe = regexp.MustCompile(`\d{4}`)
 
 func normalize(expr string) []string {
 	expr = strings.Trim(expr, " \t")
-	if e, ok := expressions[strings.ToLower(expr)]; ok {
+	if e, ok := lookupTag(strings.ToLower(expr)); ok {
 		expr = e
 	}
 

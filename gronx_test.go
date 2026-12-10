@@ -3,6 +3,7 @@ package gronx
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -575,5 +576,46 @@ func errcases() []Case {
 		{"* * 32W * *", "2026-09-28 12:00:00", false, ""},
 		{"* * W * L", "", false, ""},
 		{"* * 15 * 1#Z", "", false, ""},
+	}
+}
+
+// A program can add tags while other goroutines evaluate expressions. The tag
+// map is shared, so a write through AddTag and a read through IsValid or
+// NextTickAfter must be serialized; without the lock this test reports a data
+// race under -race and can abort the process with "concurrent map read and map
+// write".
+func TestAddTagConcurrentWithEvaluation(t *testing.T) {
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				_ = AddTag(fmt.Sprintf("@concurrent%d_%d", i, j), "*/3 * * * *")
+			}
+		}(i)
+	}
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ref := time.Date(2026, 12, 10, 5, 0, 0, 0, time.UTC)
+			for j := 0; j < 200; j++ {
+				if !IsValid("@daily") {
+					t.Error("IsValid(@daily) = false during concurrent AddTag")
+					return
+				}
+				if _, err := NextTickAfter("@hourly", ref, false); err != nil {
+					t.Errorf("NextTickAfter(@hourly) = %v during concurrent AddTag", err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	// A tag added concurrently is still usable afterwards.
+	if !IsValid("@concurrent0_0") {
+		t.Error("IsValid(@concurrent0_0) = false after AddTag returned")
 	}
 }
