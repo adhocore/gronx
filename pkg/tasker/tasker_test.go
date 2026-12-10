@@ -6,6 +6,7 @@ import (
 	"io/ioutil"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -135,9 +136,9 @@ func TestWithContext(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		taskr := New(Option{Verbose: true, Out: "../../test/tasker-ctx.out"}).WithContext(ctx)
 
-		called := 0
+		var called int32
 		taskr.Task("* * * * * *", func(ctx context.Context) (int, error) {
-			called++
+			atomic.AddInt32(&called, 1)
 			ct := 0
 		Over:
 			for {
@@ -163,8 +164,8 @@ func TestWithContext(t *testing.T) {
 		startCh <- true
 		taskr.Until(2200 * time.Millisecond).Run()
 
-		if called != 2 {
-			t.Errorf("task should run 2 times, ran %d times", called)
+		if n := atomic.LoadInt32(&called); n != 2 {
+			t.Errorf("task should run 2 times, ran %d times", n)
 		}
 
 		buf, _ := ioutil.ReadFile("../../test/tasker-ctx.out")
@@ -176,27 +177,26 @@ func TestConcurrency(t *testing.T) {
 	t.Run("Run", func(t *testing.T) {
 		taskr := New(Option{Verbose: true, Out: "../../test/tasker.out"})
 
-		single := 0
+		var single, concurrent int32
 		taskr.Task("* * * * * *", func(ctx context.Context) (int, error) {
 			time.Sleep(2500 * time.Millisecond)
-			single++
+			atomic.AddInt32(&single, 1)
 			return 0, nil
 		}, false)
 
-		concurrent := 0
 		taskr.Task("* * * * * *", func(ctx context.Context) (int, error) {
 			time.Sleep(1 * time.Second)
-			concurrent++
+			atomic.AddInt32(&concurrent, 1)
 			return 0, nil
 		}, true)
 
 		taskr.Until(3 * time.Second).Run()
 
-		if single != 1 {
-			t.Errorf("single task should run 1x, not %dx", single)
+		if n := atomic.LoadInt32(&single); n != 1 {
+			t.Errorf("single task should run 1x, not %dx", n)
 		}
-		if concurrent != 2 {
-			t.Errorf("concurrent task should run 2x, not %dx", concurrent)
+		if n := atomic.LoadInt32(&concurrent); n != 2 {
+			t.Errorf("concurrent task should run 2x, not %dx", n)
 		}
 	})
 }
