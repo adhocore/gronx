@@ -72,8 +72,8 @@ func AddTag(tag, expr string) error {
 // so every access goes through this lock.
 func lookupTag(tag string) (string, bool) {
 	expressionsMu.RLock()
-	defer expressionsMu.RUnlock()
 	expr, ok := expressions[tag]
+	expressionsMu.RUnlock()
 	return expr, ok
 }
 
