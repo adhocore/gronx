@@ -98,3 +98,21 @@ func TestSegmentsDueKeepsValidExpressions(t *testing.T) {
 		}
 	}
 }
+
+// A range whose start and end are equal is still a range: "5-5/2" is the single
+// value 5 with a step, and cron accepts it. Only an inverted range is invalid.
+func TestEqualRangeWithStepIsValid(t *testing.T) {
+	for _, expr := range []string{
+		"5-5/2 * * * *",
+		"0-0/2 * * * *",
+		"* * * * 1-1/2",
+	} {
+		if !IsValid(expr) {
+			t.Errorf("IsValid(%q) = false, want true", expr)
+		}
+	}
+
+	if IsValid("5-4/2 * * * *") {
+		t.Errorf(`IsValid("5-4/2 * * * *") = true, want false for an inverted range`)
+	}
+}
