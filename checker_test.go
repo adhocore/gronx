@@ -5,6 +5,31 @@ import (
 	"time"
 )
 
+func TestLastDayAfterSkippedMidnight(t *testing.T) {
+	// October 1, 2023 in Asuncion started at 01:00. The month still ends on the 31st.
+	loc, err := time.LoadLocation("America/Asuncion")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := time.Date(2023, time.October, 31, 12, 0, 0, 0, loc)
+	for _, expr := range []string{"0 12 L * *", "0 12 * * 2L"} {
+		t.Run(expr, func(t *testing.T) {
+			due, err := New().IsDue(expr, want)
+			if err != nil || !due {
+				t.Errorf("IsDue(%q, %v) = %v, %v; want true, nil", expr, want, due, err)
+			}
+			next, err := NextTickAfter(expr, want.AddDate(0, 0, -7), false)
+			if err != nil || !next.Equal(want) {
+				t.Errorf("NextTickAfter(%q) = %v, %v; want %v, nil", expr, next, err, want)
+			}
+			prev, err := PrevTickBefore(expr, want.AddDate(0, 0, 2), false)
+			if err != nil || !prev.Equal(want) {
+				t.Errorf("PrevTickBefore(%q) = %v, %v; want %v, nil", expr, prev, err, want)
+			}
+		})
+	}
+}
+
 // TestDOWRangeTrailingSeven regressions the bug where a DOW range ending in 7
 // (e.g. "5-7") dropped Sunday while the semantically identical list form
 // ("5,6,7") matched it. 7 is gronx's alias for Sunday (0), so "5-7" must equal
