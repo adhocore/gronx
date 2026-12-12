@@ -63,6 +63,20 @@ func TestBatchDueMatchesIsDueWhenDomAndDowSet(t *testing.T) {
 	}
 }
 
+func TestBatchDueWorkdays(t *testing.T) {
+	ref := time.Date(2024, time.May, 6, 0, 0, 0, 0, time.UTC) // Monday after Sunday the 5th
+	exprs := []string{"0 0 *W * *", "0 0 5/3W,LW * *", "0 0 LW * *", "0 0 6,5/0W * *"}
+	got := New().BatchDue(exprs, ref)
+	for i, want := range []bool{true, true, false} {
+		if got[i].Err != nil || got[i].Due != want {
+			t.Errorf("%s: got (%v, %v), want (%v, nil)", exprs[i], got[i].Due, got[i].Err, want)
+		}
+	}
+	if got[3].Err == nil {
+		t.Errorf("%s: expected an error for the zero step", exprs[3])
+	}
+}
+
 func TestBatchDueMinutePrecision(t *testing.T) {
 	g := New()
 	expr := "*/10 8-12 * * 1-5"
