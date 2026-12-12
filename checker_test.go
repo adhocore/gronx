@@ -91,6 +91,24 @@ func TestDOWRangeTrailingSeven(t *testing.T) {
 		}
 	})
 
+	t.Run("step form keeps the alias", func(t *testing.T) {
+		// "7/2" starts at Sunday like "0/2"; "7-7/2" is Sunday only. Before the
+		// fix a leading 7 in a step was normalized only when the range did not
+		// end at 7, so "7/2" ran Sun, Tue, Thu, Sat while "0/2" ran Tue, Thu,
+		// Sat, Sun, and "7-7/2" matched every day but Sunday.
+		for w := time.Sunday; w <= time.Saturday; w++ {
+			ref := weekdayDates[w]
+			if got, want := dueAt("0 0 * * 7/2", ref), dueAt("0 0 * * 0/2", ref); got != want {
+				t.Errorf("IsDue('0 0 * * 7/2', %s) = %v, IsDue('0 0 * * 0/2', %s) = %v; the two must agree",
+					ref.Format("2006-01-02"), got, ref.Format("2006-01-02"), want)
+			}
+			if got, want := dueAt("0 0 * * 7-7/2", ref), w == time.Sunday; got != want {
+				t.Errorf("IsDue('0 0 * * 7-7/2', %s) = %v, want %v (Sunday only)",
+					ref.Format("2006-01-02"), got, want)
+			}
+		}
+	})
+
 	t.Run("range equals equivalent list across all weekdays", func(t *testing.T) {
 		pairs := []struct {
 			rng  string
