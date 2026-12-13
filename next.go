@@ -102,7 +102,8 @@ over:
 			goto over
 		}
 
-		if !incl && next.Format(FullDateFormat) == start.Format(FullDateFormat) {
+		// Compare instants: when clocks go back, a repeated wall clock time is not the start
+		if !incl && next.Equal(start) {
 			delta := time.Second
 			if reverse {
 				delta = -time.Second
