@@ -243,3 +243,22 @@ func TestStopTasker(t *testing.T) {
 		}
 	})
 }
+
+// The wait loop polls, so it always wakes a little after the tick. That delay
+// must not be carried into the next tick: it adds up until a second is skipped
+// and the tasks due on it never run.
+func TestTickTimerDoesNotDrift(t *testing.T) {
+	old := tickSec
+	tickSec = 1
+	defer func() { tickSec = old }()
+
+	taskr := New(Option{})
+	prev, _ := taskr.tickTimer(true)
+	for i := 0; i < 3; i++ {
+		next, _ := taskr.tickTimer(false)
+		if gap := next.Sub(prev); gap != time.Second {
+			t.Errorf("tick %d should be 1s after the last one, got %s", i+2, gap)
+		}
+		prev = next
+	}
+}

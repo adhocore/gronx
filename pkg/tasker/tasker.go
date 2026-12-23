@@ -40,6 +40,7 @@ type Task struct {
 // Tasker is the task manager.
 type Tasker struct {
 	until     time.Time
+	last      time.Time
 	ctx       context.Context
 	loc       *time.Location
 	gron      *gronx.Gronx
@@ -290,6 +291,12 @@ func (t *Tasker) tickTimer(first bool) (time.Time, bool) {
 		return now, willTime
 	}
 
+	// We always wake a bit after the last tick. Count from that tick instead of
+	// from now, or the delay adds up and a whole second is skipped at some point.
+	if late := now.Sub(t.last); late > 0 && late < time.Second {
+		now = now.Add(-late)
+	}
+
 	wait := tickSec - now.Second()%tickSec
 	if !first && wait == 0 {
 		wait = tickSec
@@ -314,6 +321,7 @@ func (t *Tasker) tickTimer(first bool) (time.Time, bool) {
 
 	t.timeout = timed && next.After(t.until)
 
+	t.last = next
 	return next, willTime
 }
 
