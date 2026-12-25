@@ -102,7 +102,7 @@ over:
 			goto over
 		}
 
-		if !incl && next.Format(FullDateFormat) == start.Format(FullDateFormat) {
+		if !incl && next.Equal(start) {
 			delta := time.Second
 			if reverse {
 				delta = -time.Second

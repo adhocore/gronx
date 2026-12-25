@@ -33,11 +33,19 @@ func bumpReverse(ref time.Time, pos int) time.Time {
 	case 0:
 		ref = ref.Add(-time.Second)
 	case 1:
-		minTime := ref.Add(-time.Minute)
-		ref = time.Date(minTime.Year(), minTime.Month(), minTime.Day(), minTime.Hour(), minTime.Minute(), 59, 0, loc)
+		ref = ref.Add(-time.Duration(ref.Second()+1) * time.Second)
 	case 2:
-		hTime := ref.Add(-time.Hour)
-		ref = time.Date(hTime.Year(), hTime.Month(), hTime.Day(), hTime.Hour(), 59, 59, 0, loc)
+		prev := ref.Add(-time.Duration(ref.Minute()*60+ref.Second()+1) * time.Second)
+		_, before := ref.Zone()
+		if _, after := prev.Zone(); after != before {
+			// A clock change occurred inside this hour, so the hour may not
+			// have started at :00; step back by minutes until the hour changes.
+			prev = ref.Add(-time.Duration(ref.Second()+1) * time.Second)
+			for prev.Hour() == ref.Hour() && prev.Day() == ref.Day() {
+				prev = prev.Add(-time.Minute)
+			}
+		}
+		ref = prev
 	case 3, 5:
 		// the last second of the day before; unlike AddDate + time.Date this stays right when
 		// midnight is skipped or 23:00-24:00 repeats (zones that change clocks at midnight)
