@@ -3,6 +3,8 @@ package tasker
 import (
 	"strings"
 	"testing"
+
+	"github.com/adhocore/gronx"
 )
 
 func TestMustParseTaskfile(t *testing.T) {
@@ -80,5 +82,64 @@ func TestLinesToTasksYearInCommand(t *testing.T) {
 func TestLinesToTasksOutOfBoundsYear(t *testing.T) {
 	if tasks := linesToTasks([]string{"* * * * * 10000 backup --daily"}); len(tasks) != 0 {
 		t.Errorf("expected an out-of-bounds year to be rejected, got %v", tasks)
+	}
+}
+
+func TestLinesToTasksAliases(t *testing.T) {
+	if err := gronx.AddTag("@customtaskertag", "*/3 * * * *"); err != nil {
+		t.Fatalf("AddTag failed: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		line string
+		expr string
+		cmd  string
+	}{
+		{"everyothersecond", "@everyothersecond echo hi", "@everyothersecond", "echo hi"},
+		{"everyotherminute", "@everyotherminute echo hi", "@everyotherminute", "echo hi"},
+		{"everyotherhour", "@everyotherhour echo hi", "@everyotherhour", "echo hi"},
+		{"everyotherday", "@everyotherday echo hi", "@everyotherday", "echo hi"},
+		{"everyothermonth", "@everyothermonth echo hi", "@everyothermonth", "echo hi"},
+		{"everyotheryear", "@everyotheryear echo hi", "@everyotheryear", "echo hi"},
+		{"uppercase tag", "@DAILY echo hi", "@DAILY", "echo hi"},
+		{"mixed-case tag", "@EveryOtherHour echo hi", "@EveryOtherHour", "echo hi"},
+		{"tab separator", "@daily\techo hi", "@daily", "echo hi"},
+		{"custom tag", "@customtaskertag echo hi", "@customtaskertag", "echo hi"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tasks := linesToTasks([]string{tt.line})
+			if len(tasks) != 1 {
+				t.Fatalf("expected 1 task, got %d (%v)", len(tasks), tasks)
+			}
+			if tasks[0].Expr != tt.expr {
+				t.Errorf("expected expr %q, got %q", tt.expr, tasks[0].Expr)
+			}
+			if tasks[0].Cmd != tt.cmd {
+				t.Errorf("expected cmd %q, got %q", tt.cmd, tasks[0].Cmd)
+			}
+		})
+	}
+}
+
+func TestLinesToTasksInvalidAliases(t *testing.T) {
+	tests := []struct {
+		name string
+		line string
+	}{
+		{"missing command", "@daily"},
+		{"whitespace-only command", "@daily   "},
+		{"no whitespace before command", "@dailyfoo"},
+		{"unknown tag", "@unknown echo hi"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tasks := linesToTasks([]string{tt.line}); len(tasks) != 0 {
+				t.Errorf("expected %q to be rejected, got %v", tt.line, tasks)
+			}
+		})
 	}
 }
