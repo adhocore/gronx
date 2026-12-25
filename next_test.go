@@ -370,3 +370,48 @@ func TestNextTickAfterNoFutureTickWhenRefIsDue(t *testing.T) {
 		})
 	}
 }
+
+// Lord Howe shifts its clocks by 30 minutes, so the hour after the spring-forward
+// gap begins at :30 instead of :00. A search that started inside the hour before
+// the gap stepped to the next whole hour and lost that day's tick.
+func TestNextTickAfterSubHourDSTGap(t *testing.T) {
+	for _, test := range []struct {
+		zone, expr, ref, expected string
+	}{
+		// 2027-10-03 02:00 +10:30 becomes 02:30 +11:00, so hour 2 starts at :30
+		{"Australia/Lord_Howe", "30 2 * * *", "2027-10-03 01:30:00", "2027-10-03 02:30:00"},
+		{"Australia/Lord_Howe", "*/15 2 * * *", "2027-10-03 01:30:00", "2027-10-03 02:30:00"},
+		// 02:00 itself is in the gap, so the tick is the next day's
+		{"Australia/Lord_Howe", "0 2 * * *", "2027-10-03 01:30:00", "2027-10-04 02:00:00"},
+		// the hour after the gap is reachable as usual
+		{"Australia/Lord_Howe", "0 3 * * *", "2027-10-03 01:30:00", "2027-10-03 03:00:00"},
+		// and a day without a transition is untouched
+		{"Australia/Lord_Howe", "30 2 * * *", "2027-10-02 01:30:00", "2027-10-02 02:30:00"},
+	} {
+		t.Run(test.zone+" "+test.expr+" "+test.ref, func(t *testing.T) {
+			location, err := time.LoadLocation(test.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ref, err := time.ParseInLocation(FullDateFormat, test.ref, location)
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected, err := time.ParseInLocation(FullDateFormat, test.expected, location)
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := NextTickAfter(test.expr, ref, false)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !next.Equal(expected) {
+				t.Fatalf("expected %s, got %s", expected, next)
+			}
+			due, err := New().IsDue(test.expr, next)
+			if err != nil || !due {
+				t.Fatalf("next tick does not satisfy the expression: %s, %v", next, err)
+			}
+		})
+	}
+}

@@ -185,6 +185,14 @@ func bump(ref time.Time, pos int) time.Time {
 		if !next.After(ref) {
 			next = next.Add(time.Hour)
 		}
+		// An offset change inside the hour moves the wall clock by less than a
+		// whole hour (Lord Howe shifts by 30 minutes), so the next hour begins at
+		// a minute other than :00 and truncating to the hour boundary steps over
+		// it. The transition instant is the first instant of the new wall clock,
+		// so it is the candidate the truncation misses.
+		if transition, changed := offsetChange(ref, next); changed {
+			return transition
+		}
 		ref = next
 	case 3, 5:
 		ref = startOfDay(ref.Year(), ref.Month(), ref.Day()+1, loc)
@@ -195,6 +203,26 @@ func bump(ref time.Time, pos int) time.Time {
 		ref = time.Date(yTime.Year(), 1, 1, 0, 0, 0, 0, loc)
 	}
 	return ref
+}
+
+// offsetChange gives the first instant after from, up to and including to, at
+// which the zone offset differs from the offset at from. It reports false when
+// the offset is the same at both ends.
+func offsetChange(from, to time.Time) (time.Time, bool) {
+	_, base := from.Zone()
+	if _, end := to.Zone(); base == end {
+		return from, false
+	}
+	lo, hi := from.Unix(), to.Unix()
+	for hi-lo > 1 {
+		mid := lo + (hi-lo)/2
+		if _, off := time.Unix(mid, 0).In(from.Location()).Zone(); off == base {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return time.Unix(hi, 0).In(from.Location()), true
 }
 
 // startOfDay gives the first instant of the given day (day and month may
