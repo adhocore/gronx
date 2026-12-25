@@ -34,6 +34,7 @@ func TestNormalize(t *testing.T) {
 		"*   *  *\t*\n*":        "* * * * *",
 		"* * * * * 2021":        "* * * * * 2021",
 		"@hourly":               "0 * * * *",
+		"@midnight":             "0 0 * * *",
 		"0 0 JAN,feb * sun,MON": "0 0 1,2 * 0,1",
 	}
 
