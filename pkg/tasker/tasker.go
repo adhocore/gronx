@@ -51,9 +51,11 @@ type Tasker struct {
 	ctxCancel context.CancelFunc
 	wg        sync.WaitGroup
 	verbose   bool
-	running   bool
-	timeout   bool
-	abort     bool
+	// running, timeout and abort are read and written from different
+	// goroutines (Run, Stop, the task runners); access them atomically.
+	running uint32
+	timeout uint32
+	abort   uint32
 }
 
 type result struct {
@@ -198,12 +200,12 @@ func (t *Tasker) now() time.Time {
 // Run runs the task manager.
 func (t *Tasker) Run() {
 	t.doSetup()
-	t.running = true
+	t.setFlag(&t.running, true)
 
 	first := true
-	for !t.abort && !t.timeout {
+	for !t.flag(&t.abort) && !t.flag(&t.timeout) {
 		ref, willTime := t.tickTimer(first)
-		if t.timeout || t.abort {
+		if t.flag(&t.timeout) || t.flag(&t.abort) {
 			break
 		}
 
@@ -224,16 +226,16 @@ func (t *Tasker) Run() {
 		}
 
 		first = false
-		t.timeout = willTime
+		t.setFlag(&t.timeout, willTime)
 	}
 
 	t.wait()
-	t.running = false
+	t.setFlag(&t.running, false)
 }
 
 // Running tells if tasker is up and running
 func (t *Tasker) Running() bool {
-	return t.running && !t.abort && !t.timeout
+	return t.flag(&t.running) && !t.flag(&t.abort) && !t.flag(&t.timeout)
 }
 
 // Stop the task manager.
@@ -243,7 +245,19 @@ func (t *Tasker) Stop() {
 
 func (t *Tasker) stop() {
 	t.ctxCancel()
-	t.abort = true
+	t.setFlag(&t.abort, true)
+}
+
+func (t *Tasker) flag(f *uint32) bool {
+	return atomic.LoadUint32(f) == 1
+}
+
+func (t *Tasker) setFlag(f *uint32, v bool) {
+	var n uint32
+	if v {
+		n = 1
+	}
+	atomic.StoreUint32(f, n)
 }
 
 var dateFormat = "2006/01/02 15:04:05"
@@ -287,7 +301,7 @@ var tickSec = 60
 
 func (t *Tasker) tickTimer(first bool) (time.Time, bool) {
 	now, timed, willTime := t.now(), !t.until.IsZero(), false
-	if t.timeout || t.abort {
+	if t.flag(&t.timeout) || t.flag(&t.abort) {
 		return now, willTime
 	}
 
@@ -315,11 +329,11 @@ func (t *Tasker) tickTimer(first bool) (time.Time, bool) {
 	if willTime {
 		next = now.Add(time.Duration(tickSec) - now.Sub(t.until))
 	}
-	for !t.abort && !t.timeout && t.now().Before(next) {
+	for !t.flag(&t.abort) && !t.flag(&t.timeout) && t.now().Before(next) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	t.timeout = timed && next.After(t.until)
+	t.setFlag(&t.timeout, timed && next.After(t.until))
 
 	t.last = next
 	return next, willTime
@@ -327,7 +341,7 @@ func (t *Tasker) tickTimer(first bool) (time.Time, bool) {
 
 func (t *Tasker) runTasks(tasks map[string]TaskFunc) {
 	if t.verbose {
-		if t.abort {
+		if t.flag(&t.abort) {
 			t.Log.Println("[tasker] completing pending tasks")
 		} else {
 			t.Log.Printf("[tasker] running %d due tasks\n", len(tasks))
@@ -356,7 +370,7 @@ func (t *Tasker) canRun(ref string) bool {
 
 func (t *Tasker) doRun(ctx context.Context, ref string, task TaskFunc) {
 	defer t.wg.Done()
-	if t.abort || t.timeout {
+	if t.flag(&t.abort) || t.flag(&t.timeout) {
 		if lock, ok := t.mutex[ref]; ok {
 			atomic.StoreUint32(lock, 0)
 		}
@@ -391,7 +405,7 @@ func (t *Tasker) doOut(res result) {
 }
 
 func (t *Tasker) wait() {
-	if !t.abort {
+	if !t.flag(&t.abort) {
 		t.Log.Println("[tasker] timed out, waiting tasks to complete")
 	} else {
 		t.Log.Println("[tasker] interrupted, waiting tasks to complete")
