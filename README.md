@@ -317,7 +317,7 @@ Following tags are available and they are converted to real cron expressions bef
 
 - *@yearly* or *@annually* - every year
 - *@monthly* - every month
-- *@daily* - every day
+- *@daily* or *@midnight* - every day
 - *@weekly* - every week
 - *@hourly* - every hour
 - *@5minutes* - every 5 minutes

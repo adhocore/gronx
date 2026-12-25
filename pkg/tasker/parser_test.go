@@ -77,6 +77,16 @@ func TestLinesToTasksYearInCommand(t *testing.T) {
 	}
 }
 
+func TestLinesToTasksMidnight(t *testing.T) {
+	tasks := linesToTasks([]string{"@midnight backup --daily"})
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(tasks))
+	}
+	if tasks[0].Expr != "@midnight" || tasks[0].Cmd != "backup --daily" {
+		t.Errorf("unexpected task: %+v", tasks[0])
+	}
+}
+
 func TestLinesToTasksOutOfBoundsYear(t *testing.T) {
 	if tasks := linesToTasks([]string{"* * * * * 10000 backup --daily"}); len(tasks) != 0 {
 		t.Errorf("expected an out-of-bounds year to be rejected, got %v", tasks)
