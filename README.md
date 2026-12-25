@@ -356,6 +356,11 @@ Following modifiers supported
 - *Day of Month / 3rd of 5 segments / 4th of 6+ segments:*
     - `L` stands for last day of month (eg: `L` could mean 29th for February in leap year)
     - `W` stands for closest week day (eg: `10W` is closest week days (MON-FRI) to 10th date)
+    - `LW` matches the last weekday (MON-FRI) of the month.
+    - `*W` matches every weekday (MON-FRI).
+    - `x/yW` matches every `y` weekdays starting on or after day `x` of each month.
+      For example, if the 5th is a Friday, `5/3W` matches that Friday, then Wednesday the 10th.
+      If the 5th falls on a weekend, the first match is the following Monday, provided it is still in the same month.
 - *Day of Week / 5th of 5 segments / 6th of 6+ segments:*
     - `L` stands for last weekday of month (eg: `2L` is last tuesday)
     - `#` stands for nth day of week in the month (eg: `1#2` is second monday)
