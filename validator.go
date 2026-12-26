@@ -39,14 +39,15 @@ func inStep(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 		}
 	}
 
-	if (len(sub) > 1 && end < start) || start < bounds[0] || start > bounds[1] || end > bounds[1] {
+	if start < bounds[0] || start > bounds[1] || (len(sub) > 1 && end < bounds[0]) || end > bounds[1] {
 		return false, fmt.Errorf("step '%s' out of bounds(%d, %d)", parts[0], bounds[0], bounds[1])
 	}
 
 	if isWeekDay {
-		// 7 is an alias for Sunday (0), same as inRange. A leading 7 ("7/step")
-		// starts the sequence at Sunday, so normalize it to 0.
-		if start == 7 && end != 7 {
+		// 7 is an alias for Sunday (0), same as inRange. A leading 7 ("7/step"
+		// or "7-y/step", y != 7) starts the sequence at Sunday, so normalize
+		// it to 0 before checking range order.
+		if start == 7 && (len(sub) == 1 || end != 7) {
 			start = 0
 		}
 		// A step without a range end ("3/2") runs to the end of the field like
@@ -54,12 +55,17 @@ func inStep(val int, s string, bounds []int, isWeekDay bool) (bool, error) {
 		if len(sub) == 1 {
 			end = bounds[1]
 		}
+	}
+
+	if len(sub) > 1 && end < start {
+		return false, fmt.Errorf("step '%s' out of bounds(%d, %d)", parts[0], bounds[0], bounds[1])
+	}
+
+	if isWeekDay && val == 0 {
 		// time.Weekday() reports Sunday as 0, but a step whose range ends at 7
 		// (e.g. "4-7/3") expresses it as 7. Sunday is due if either form lands
 		// on the step, and checking both keeps "0-7/2" (0 already in range) working.
-		if val == 0 {
-			return inStepRange(0, start, end, step) || inStepRange(7, start, end, step), nil
-		}
+		return inStepRange(0, start, end, step) || inStepRange(7, start, end, step), nil
 	}
 
 	return inStepRange(val, start, end, step), nil
