@@ -156,3 +156,82 @@ func TestDOWRangeTrailingSeven(t *testing.T) {
 		}
 	})
 }
+
+func TestDOWStepLeadingSevenRange(t *testing.T) {
+	gron := New()
+
+	// 2023-01-01 is Sunday, 2023-01-02 Mon, ... 2023-01-07 Sat.
+	weekdayDates := map[time.Weekday]time.Time{}
+	for d := 0; d < 7; d++ {
+		ref := time.Date(2023, 1, 1+d, 0, 0, 0, 0, time.UTC)
+		weekdayDates[ref.Weekday()] = ref
+	}
+
+	t.Run("leading 7 range steps agree with leading 0 across all weekdays", func(t *testing.T) {
+		pairs := []struct {
+			seven string
+			zero  string
+		}{
+			{"0 0 * * 7-5/2", "0 0 * * 0-5/2"}, // Sun, Tue, Thu
+			{"0 0 * * 7-3/2", "0 0 * * 0-3/2"}, // Sun, Tue
+			{"0 0 * * 7-6/3", "0 0 * * 0-6/3"}, // Sun, Wed, Sat
+			{"0 0 * * 7-0/2", "0 0 * * 0-0/2"}, // Sun only
+		}
+
+		for _, p := range pairs {
+			if !gron.IsValid(p.seven) {
+				t.Errorf("IsValid(%q) = false, want true", p.seven)
+			}
+			for w := time.Sunday; w <= time.Saturday; w++ {
+				ref := weekdayDates[w]
+				got, err := gron.IsDue(p.seven, ref)
+				if err != nil {
+					t.Fatalf("IsDue(%q, %s) err: %v", p.seven, ref.Format("2006-01-02"), err)
+				}
+				want, err := gron.IsDue(p.zero, ref)
+				if err != nil {
+					t.Fatalf("IsDue(%q, %s) err: %v", p.zero, ref.Format("2006-01-02"), err)
+				}
+				if got != want {
+					t.Errorf("IsDue(%q, %s) = %v, want %v (same as %q)",
+						p.seven, ref.Format("2006-01-02"), got, want, p.zero)
+				}
+			}
+		}
+	})
+
+	t.Run("NextTickAfter matches equivalent zero-based step range", func(t *testing.T) {
+		start := time.Date(2023, 1, 7, 12, 0, 0, 0, time.UTC) // Saturday 12:00
+		got, err := NextTickAfter("0 0 * * 7-5/2", start, false)
+		if err != nil {
+			t.Fatalf("NextTickAfter err: %v", err)
+		}
+		want, err := NextTickAfter("0 0 * * 0-5/2", start, false)
+		if err != nil {
+			t.Fatalf("NextTickAfter control err: %v", err)
+		}
+		if !got.Equal(want) {
+			t.Errorf("NextTickAfter('0 0 * * 7-5/2') = %s, want %s",
+				got.Format(FullDateFormat), want.Format(FullDateFormat))
+		}
+	})
+
+	t.Run("invalid and non-weekday descending step ranges still rejected", func(t *testing.T) {
+		invalid := []string{
+			"0 0 * * 5-3/2",
+			"0 0 * * 7-8/2",
+			"0 0 * * 8-5/2",
+			"0 0 * * 7--1/2",
+			"0 0 7-5/2 * *",
+			"0 0 5-0/2 * *",
+		}
+		for _, expr := range invalid {
+			if gron.IsValid(expr) {
+				t.Errorf("IsValid(%q) = true, want false", expr)
+			}
+			if _, err := gron.IsDue(expr, weekdayDates[time.Sunday]); err == nil {
+				t.Errorf("IsDue(%q) err = nil, want error", expr)
+			}
+		}
+	})
+}
