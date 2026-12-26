@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,26 @@ func TestNew(t *testing.T) {
 			t.Error("tasker.until should be zero")
 		}
 	})
+}
+
+func TestNewAppendsOutput(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "tasker.log")
+	for _, line := range []string{"first run", "second run"} {
+		taskr := New(Option{Out: out})
+		taskr.Log.SetFlags(0)
+		taskr.Log.Println(line)
+		if err := taskr.Log.Writer().(*os.File).Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := ioutil.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "first run\nsecond run\n" {
+		t.Errorf("unexpected output after restart: %q", got)
+	}
 }
 
 func TestRun(t *testing.T) {

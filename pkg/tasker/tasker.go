@@ -88,7 +88,7 @@ func New(opt Option) *Tasker {
 			exit(1)
 		}
 
-		file, err := os.OpenFile(opt.Out, os.O_CREATE|os.O_WRONLY, 0777)
+		file, err := os.OpenFile(opt.Out, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0777)
 		if err != nil {
 			log.Printf("can't open output file: %s", opt.Out)
 			exit(1)
