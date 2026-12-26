@@ -34,7 +34,13 @@ func TestNew(t *testing.T) {
 }
 
 func TestNewAppendsOutput(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "tasker.log")
+	dir, err := ioutil.TempDir("", "tasker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+
+	out := filepath.Join(dir, "tasker.log")
 	for _, line := range []string{"first run", "second run"} {
 		taskr := New(Option{Out: out})
 		taskr.Log.SetFlags(0)
