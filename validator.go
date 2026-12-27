@@ -119,8 +119,14 @@ func inStepRange(val, start, end, step int) bool {
 
 func isValidMonthDay(val string, last int, ref time.Time) (valid bool, err error) {
 	day, loc := ref.Day(), ref.Location()
-	if val == "L" {
+	switch val {
+	case "L":
 		return day == last, nil
+	case "*W":
+		return isWorkday(ref.Weekday()), nil
+	case "LW":
+		wd := ref.Weekday()
+		return isWorkday(wd) && (day == last || wd == time.Friday && day+2 >= last), nil
 	}
 
 	pos := strings.Index(val, "W")
@@ -128,7 +134,18 @@ func isValidMonthDay(val string, last int, ref time.Time) (valid bool, err error
 		return false, errors.New("invalid offset value: " + val)
 	}
 
-	nval, err := strconv.Atoi(val[0:pos])
+	offset, step := val[:pos], 0
+	if slash := strings.IndexByte(offset, '/'); slash >= 0 {
+		step, err = strconv.Atoi(offset[slash+1:])
+		if err != nil {
+			return false, err
+		}
+		if step <= 0 {
+			return false, errors.New("step can't be 0")
+		}
+		offset = offset[:slash]
+	}
+	nval, err := strconv.Atoi(offset)
 	if err != nil {
 		return false, err
 	}
@@ -140,14 +157,15 @@ func isValidMonthDay(val string, last int, ref time.Time) (valid bool, err error
 	if nval > last {
 		return false, nil
 	}
+	if step > 0 {
+		return workdayStepDue(ref, nval, step), nil
+	}
 
 	for _, i := range []int{0, -1, 1, -2, 2} {
 		incr := i + nval
 		if incr > 0 && incr <= last {
 			iref := time.Date(ref.Year(), ref.Month(), incr, ref.Hour(), ref.Minute(), ref.Second(), 0, loc)
-			week := int(iref.Weekday())
-
-			if week > 0 && week < 6 && iref.Month() == ref.Month() {
+			if isWorkday(iref.Weekday()) && iref.Month() == ref.Month() {
 				valid = day == iref.Day()
 				break
 			}
@@ -155,6 +173,28 @@ func isValidMonthDay(val string, last int, ref time.Time) (valid bool, err error
 	}
 
 	return valid, nil
+}
+
+func isWorkday(wd time.Weekday) bool {
+	return wd >= time.Monday && wd <= time.Friday
+}
+
+func workdayStepDue(ref time.Time, start, step int) bool {
+	days := ref.Day() - start
+	wd := ref.Weekday()
+	if days < 0 || !isWorkday(wd) {
+		return false
+	}
+
+	// Count weekdays from start up to, but not including, the reference date.
+	// A weekend start thus gives the following Monday an offset of zero.
+	offset := days / 7 * 5
+	for i := 1; i <= days%7; i++ {
+		if isWorkday((wd + 7 - time.Weekday(i)) % 7) {
+			offset++
+		}
+	}
+	return offset%step == 0
 }
 
 func isValidWeekDay(val string, last int, ref time.Time) (bool, error) {

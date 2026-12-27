@@ -38,10 +38,10 @@ func (c *SegmentChecker) CheckDue(segment string, pos int) (due bool, err error)
 
 	for _, offset := range strings.Split(segment, ",") {
 		mod := (isMonthDay || isWeekDay) && strings.ContainsAny(offset, "LW#")
-		if due, err = c.isOffsetDue(offset, val, pos); due || (!mod && err != nil) {
-			return
-		}
 		if !mod {
+			if due, err = c.isOffsetDue(offset, val, pos); due || err != nil {
+				return
+			}
 			continue
 		}
 		if last == -1 {

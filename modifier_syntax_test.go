@@ -13,6 +13,10 @@ func TestRejectsMalformedCronModifiers(t *testing.T) {
 		{"0 0 * * 1#2#3", time.Date(2026, time.October, 12, 0, 0, 0, 0, time.UTC)},
 		{"0 0 * * 1LL", time.Date(2026, time.October, 26, 0, 0, 0, 0, time.UTC)},
 		{"0 0 31WW * *", time.Date(2026, time.October, 30, 0, 0, 0, 0, time.UTC)},
+		{"0 0 5/W * *", time.Date(2026, time.October, 5, 0, 0, 0, 0, time.UTC)},
+		{"0 0 5/2/3W * *", time.Date(2026, time.October, 5, 0, 0, 0, 0, time.UTC)},
+		{"0 0 */3W * *", time.Date(2026, time.October, 5, 0, 0, 0, 0, time.UTC)},
+		{"0 0 * * LW", time.Date(2026, time.October, 30, 0, 0, 0, 0, time.UTC)},
 	}
 
 	for _, tc := range cases {

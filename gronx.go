@@ -295,9 +295,17 @@ func isModifierSyntaxValid(part string, pos int) bool {
 
 	switch pos {
 	case 3:
-		return part == "L" ||
-			(strings.Count(part, "W") == 1 && strings.HasSuffix(part, "W") &&
-				isDigits(part[:len(part)-1]))
+		if part == "L" || part == "LW" || part == "*W" {
+			return true
+		}
+		if !strings.HasSuffix(part, "W") {
+			return false
+		}
+		offset := part[:len(part)-1]
+		if slash := strings.IndexByte(offset, '/'); slash >= 0 {
+			return isDigits(offset[:slash]) && isDigits(offset[slash+1:])
+		}
+		return isDigits(offset)
 	case 5:
 		if strings.Count(part, "L") == 1 && strings.HasSuffix(part, "L") &&
 			isDigits(part[:len(part)-1]) {
