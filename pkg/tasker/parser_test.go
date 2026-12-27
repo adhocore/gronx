@@ -82,3 +82,35 @@ func TestLinesToTasksOutOfBoundsYear(t *testing.T) {
 		t.Errorf("expected an out-of-bounds year to be rejected, got %v", tasks)
 	}
 }
+
+func TestLinesToTasksCommandNotSwallowedAsCron(t *testing.T) {
+	tests := []struct {
+		name string
+		expr string
+		cmd  string
+	}{
+		{"comma in command", "* * * * *", "echo,hello world"},
+		{"slash digits suffix", "* * * * *", "bin/app/1 --flag"},
+		{"weekday hyphen suffix", "* * * * *", "run-mon --daily"},
+		{"digit hyphen suffix", "* * * * *", "backup-1 --daily"},
+		{"dow list expr", "0 * * * * mon,wed,fri", "echo ok"},
+		{"dow range expr", "0 * * * * mon-fri", "echo ok"},
+		{"dow step expr", "0 * * * * mon-fri/2", "echo ok"},
+		{"dow modifier expr", "0 * * * * 5L", "echo ok"},
+		{"year list with spaces", "* * * * * 2026,2028", "run-mon"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tasks := linesToTasks([]string{tt.expr + " " + tt.cmd})
+			if len(tasks) != 1 {
+				t.Fatalf("expected 1 task, got %d", len(tasks))
+			}
+			if got := strings.Join(strings.Fields(tasks[0].Expr), " "); got != tt.expr {
+				t.Errorf("expected expression %q, got %q", tt.expr, got)
+			}
+			if tasks[0].Cmd != tt.cmd {
+				t.Errorf("expected command %q, got %q", tt.cmd, tasks[0].Cmd)
+			}
+		})
+	}
+}

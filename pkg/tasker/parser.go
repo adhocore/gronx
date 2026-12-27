@@ -44,7 +44,12 @@ func MustParseTaskfile(opts Option) []Task {
 
 // var cronRe = regexp.MustCompile(`^((?:[^\s]+\s+){5,6}(?:\d{4})?)(?:\s+)?(.*)`)
 var aliasRe = regexp.MustCompile(`^(@(?:annually|yearly|monthly|weekly|daily|hourly|5minutes|10minutes|15minutes|30minutes|always|everysecond))(?:\s+)?(.*)`)
-var segRe = regexp.MustCompile(`(?i),|/\d+$|^\d+-\d+$|^([0-7]|sun|mon|tue|wed|thu|fri|sat)(L|W|#\d)?$|-([0-7]|sun|mon|tue|wed|thu|fri|sat)$|^\d{4,}$`)
+var segRe = func() *regexp.Regexp {
+	dow := `(?:[0-7]|sun|mon|tue|wed|thu|fri|sat)`
+	rangeOrAtom := `(?:\*|\?|` + dow + `(?:L|W|#\d)?|\d+(?:L|W|#\d)?|` + dow + `-` + dow + `|\d+-\d+)`
+	item := `(?:` + rangeOrAtom + `(?:/\d+)?|\d{4,})`
+	return regexp.MustCompile(`(?i)^` + item + `(?:,` + item + `)*$`)
+}()
 
 func linesToTasks(lines []string) []Task {
 	var tasks []Task
