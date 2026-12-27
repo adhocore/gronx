@@ -33,7 +33,7 @@ func (c *SegmentChecker) SetRef(ref time.Time) {
 // It returns bool or error if any.
 func (c *SegmentChecker) CheckDue(segment string, pos int) (due bool, err error) {
 	ref, last := c.GetRef(), -1
-	val, loc := valueByPos(ref, pos), ref.Location()
+	val := valueByPos(ref, pos)
 	isMonthDay, isWeekDay := pos == 3, pos == 5
 
 	for _, offset := range strings.Split(segment, ",") {
@@ -45,7 +45,7 @@ func (c *SegmentChecker) CheckDue(segment string, pos int) (due bool, err error)
 			continue
 		}
 		if last == -1 {
-			last = time.Date(ref.Year(), ref.Month(), 1, 0, 0, 0, 0, loc).AddDate(0, 1, 0).Add(-time.Second).Day()
+			last = time.Date(ref.Year(), ref.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
 		}
 		if isMonthDay {
 			due, err = isValidMonthDay(offset, last, ref)
