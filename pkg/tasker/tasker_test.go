@@ -6,6 +6,7 @@ import (
 	"io/ioutil"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -135,9 +136,9 @@ func TestWithContext(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		taskr := New(Option{Verbose: true, Out: "../../test/tasker-ctx.out"}).WithContext(ctx)
 
-		called := 0
+		var called int32
 		taskr.Task("* * * * * *", func(ctx context.Context) (int, error) {
-			called++
+			atomic.AddInt32(&called, 1)
 			ct := 0
 		Over:
 			for {
@@ -163,8 +164,8 @@ func TestWithContext(t *testing.T) {
 		startCh <- true
 		taskr.Until(2200 * time.Millisecond).Run()
 
-		if called != 2 {
-			t.Errorf("task should run 2 times, ran %d times", called)
+		if n := atomic.LoadInt32(&called); n != 2 {
+			t.Errorf("task should run 2 times, ran %d times", n)
 		}
 
 		buf, _ := ioutil.ReadFile("../../test/tasker-ctx.out")
