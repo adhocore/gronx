@@ -27,6 +27,17 @@ func TestNextTick(t *testing.T) {
 	})
 }
 
+func TestNextTickAfterLineEnding(t *testing.T) {
+	ref := time.Date(2026, time.January, 1, 9, 30, 0, 0, time.UTC)
+	want := ref.Add(30 * time.Minute)
+	for _, expr := range []string{"0 * * * *\n", "0 * * * *\r\n", "@hourly\n"} {
+		got, err := NextTickAfter(expr, ref, false)
+		if err != nil || !got.Equal(want) {
+			t.Errorf("NextTickAfter(%q) = %v, %v, want %v, nil", expr, got, err, want)
+		}
+	}
+}
+
 func TestNextTickAfter(t *testing.T) {
 	t.Run("next run after", func(t *testing.T) {
 		t.Run("seconds precision", func(t *testing.T) {
