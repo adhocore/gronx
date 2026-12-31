@@ -40,7 +40,7 @@ var expressions = map[string]string{
 }
 
 // AddTag adds a new custom tag representing given expr
-// Tag names are case-insensitive.
+// Tag names are case-insensitive. An invalid expression leaves the tag available.
 func AddTag(tag, expr string) error {
 	tag = strings.ToLower(tag)
 	if _, ok := lookupTag(tag); ok {
@@ -52,6 +52,9 @@ func AddTag(tag, expr string) error {
 	// may have added it in the meantime.
 	segs, err := Segments(expr)
 	if err != nil {
+		return err
+	}
+	if err := validateSegments(segs); err != nil {
 		return err
 	}
 	if isMinutePrecision(expr) {
