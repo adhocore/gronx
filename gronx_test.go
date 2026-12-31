@@ -228,6 +228,21 @@ func TestAddTag(t *testing.T) {
 	})
 }
 
+func TestAddTagRejectsInvalidSegments(t *testing.T) {
+	const tag = "@morning"
+	for _, expr := range []string{"0 24 * * *", "*/0 * * * *", "0,60 * * * *"} {
+		t.Run(expr, func(t *testing.T) {
+			defer delete(expressions, tag)
+			if err := AddTag(tag, expr); err == nil {
+				t.Errorf("AddTag(%q, %q) accepted an invalid schedule", tag, expr)
+			}
+			if err := AddTag(tag, "0 9 * * *"); err != nil {
+				t.Errorf("could not register the corrected schedule: %v", err)
+			}
+		})
+	}
+}
+
 func TestAddTagCaseInsensitive(t *testing.T) {
 	tag := "@CustomEveryOtherSecond"
 	defer delete(expressions, tag)
