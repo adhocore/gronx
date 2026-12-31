@@ -82,7 +82,7 @@ var SpaceRe = regexp.MustCompile(`\s+`)
 var yearRe = regexp.MustCompile(`\d{4}`)
 
 func normalize(expr string) []string {
-	expr = strings.Trim(expr, " \t")
+	expr = strings.Trim(expr, " \t\r\n")
 	if e, ok := lookupTag(strings.ToLower(expr)); ok {
 		expr = e
 	}
