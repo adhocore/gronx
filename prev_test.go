@@ -145,3 +145,17 @@ func TestPrevTickBeforeNoPastTickWhenRefIsDue(t *testing.T) {
 		})
 	}
 }
+
+func TestPrevTickBeforeSkippedEndOfYear(t *testing.T) {
+	loc, err := time.LoadLocation("Asia/Singapore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Singapore skipped the final half hour of 1981.
+	start := time.Date(1982, time.January, 1, 12, 0, 0, 0, loc)
+	want := time.Date(1981, time.December, 31, 23, 29, 59, 0, loc)
+	got, err := PrevTickBefore("* * * * * * 1981", start, false)
+	if err != nil || !got.Equal(want) {
+		t.Fatalf("got %v, %v; want %v", got, err, want)
+	}
+}
