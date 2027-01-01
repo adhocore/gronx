@@ -191,8 +191,7 @@ func bump(ref time.Time, pos int) time.Time {
 	case 4:
 		ref = startOfDay(ref.Year(), ref.Month()+1, 1, loc)
 	case 6:
-		yTime := ref.AddDate(1, 0, 0)
-		ref = time.Date(yTime.Year(), 1, 1, 0, 0, 0, 0, loc)
+		ref = startOfDay(ref.Year()+1, time.January, 1, loc)
 	}
 	return ref
 }

@@ -45,8 +45,7 @@ func bumpReverse(ref time.Time, pos int) time.Time {
 	case 4:
 		ref = startOfDay(ref.Year(), ref.Month(), 1, loc).Add(-time.Second)
 	case 6:
-		yTime := ref.AddDate(-1, 0, 0)
-		ref = time.Date(yTime.Year(), 12, 31, 23, 59, 59, 0, loc)
+		ref = startOfDay(ref.Year(), time.January, 1, loc).Add(-time.Second)
 	}
 	return ref
 }

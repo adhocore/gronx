@@ -370,3 +370,17 @@ func TestNextTickAfterNoFutureTickWhenRefIsDue(t *testing.T) {
 		})
 	}
 }
+
+func TestNextTickAfterSkippedStartOfYear(t *testing.T) {
+	loc, err := time.LoadLocation("America/Lima")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Lima advanced directly from December 31 23:59:59 to January 1 01:00:00.
+	start := time.Date(1993, time.December, 31, 12, 0, 0, 0, loc)
+	want := time.Date(1994, time.January, 1, 1, 0, 0, 0, loc)
+	got, err := NextTickAfter("* * * * * * 1994", start, false)
+	if err != nil || !got.Equal(want) {
+		t.Fatalf("got %v, %v; want %v", got, err, want)
+	}
+}
